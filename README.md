@@ -2,6 +2,8 @@
 
 A web app that reads Dua Kelinci's sales export and shows net sales by region and brand, flags the five weakest outlets, and writes a one-paragraph summary a sales manager can read in Telegram. An agent sits under the dashboard for the follow-up questions ("why is OUT1045 weak?", "rank the salesmen in Jawa Timur"), and every role sees only its own region or brand.
 
+**Live:** https://harborpoint.dodanko.com. On the live site each person signs in with the account password (sent with the application) and their own Anthropic API key, so the deployed agent never runs on a shared login. The key is stored encrypted and forgotten at sign-out.
+
 ## Run it
 
 Needs Node 22.18 or newer (the tests run TypeScript directly).
@@ -23,7 +25,7 @@ Sign in with any account below. The password is `SIMPUL_SEED_PASSWORD` from `.en
 | `bima.prakoso@duakelinci.example` | Brand Manager, Sukro | Sukro only, every region |
 | `hendro.wibowo@duakelinci.example` | Commercial Director, admin | everything, plus `/admin` (users, access, audit log) |
 
-The dashboard, the summary and the data checks work without any AI login. The agent under the dashboard uses this machine's Claude Code login. To send the summary to Telegram, add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` to `.env.local` and restart. Without them, **Copy** puts the paragraph on the clipboard.
+The dashboard, the summary and the data checks work without any AI login. Locally, the agent under the dashboard uses this machine's Claude Code login, so no API key is needed; `APP_CLAUDE_PROFILES` in `.env.local` can list several logins to rotate through when one reaches its usage limit. To send the summary to Telegram, add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` to `.env.local` and restart. Without them, **Copy** puts the paragraph on the clipboard.
 
 ## What the build test asked for
 
@@ -60,7 +62,7 @@ Assumptions:
 
 ## How it is built
 
-It is a fork of my agent platform Simpul (the same base as my Harbor Point Order Desk), cut down to what a sales team needs: Next.js, SQLite and the Claude Agent SDK.
+It is a fork of my agent platform Simpul, cut down to what a sales team needs: Next.js, SQLite and the Claude Agent SDK. This repository started as my Harbor Point Order Desk, an agent that works a distributor's order inbox; the commit before this one is that build, and this one replaces its order domain with Dua Kelinci's sales data while keeping the platform (sign-in, access per team, audit log, agent runtime, deployment).
 
 | Part | Where |
 |---|---|
@@ -74,6 +76,15 @@ It is a fork of my agent platform Simpul (the same base as my Harbor Point Order
 | Sign-in, audit log, admin console, agent runtime | `src/platform/`, `src/lib/` |
 
 The summary is assembled in code from the same numbers as the dashboard. It comes out the same every time, runs on a machine with no AI login, and can never quote a figure the screen does not show. The agent can send it to Telegram only through a proposal the person confirms, and every send is written to the audit log.
+
+## Deployment
+
+Every push to the `harbor-point` branch runs `.github/workflows/deploy.yml`:
+
+1. **check** on a clean GitHub runner: `npm ci`, typecheck, unit tests, production build.
+2. **deploy** on a self-hosted runner on my server, which connects out to GitHub, so the server opens no inbound port. The commit is copied into the app folder (its `data/` and environment file are never touched), installed, built and restarted as a systemd user service, and the job fails unless the app answers. The first deploy of a new data model runs `npm run reset`.
+
+The server side is in `deploy/erion/` (`deploy.sh`, the service file, and `bootstrap.sh` for the one-time setup). The app is published through a Cloudflare Tunnel and runs with `SIMPUL_AGENT_KEY_REQUIRED=true`.
 
 ## Checks
 
