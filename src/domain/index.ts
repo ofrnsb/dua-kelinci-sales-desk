@@ -5,7 +5,7 @@ import { z } from "zod";
 import { defineTool, type Domain, type ToolCtx } from "../lib/domain.ts";
 import { serviceRequests } from "../lib/requests.ts";
 import { desksOf } from "./desks.ts";
-import { orderTools } from "./orders/tools.ts";
+import { salesTools, sendAction } from "./sales/tools.ts";
 import type { Cell, Column, Field, Item, Row, RowsResult, Step } from "../lib/types.ts";
 import { epochToLocal, zoneLabel } from "../lib/time.ts";
 import { DATE, formatValue, moneyText, MONEY, statusLabel, toneOf } from "../lib/values.ts";
@@ -581,11 +581,12 @@ export const domain: Domain = {
   agentName: T.agentName,
   timezone: TIME_ZONE,
   prompt: PROMPT,
-  tools: [listSources, describeObject, queryRecords, getRecord, aggregateRecords, traceProcess, ...orderTools, proposeAction, myWork, searchPolicies, requests.tool, ...toolkit.tools],
+  tools: [listSources, describeObject, queryRecords, getRecord, aggregateRecords, traceProcess, ...salesTools, proposeAction, myWork, searchPolicies, requests.tool, ...toolkit.tools],
   actions: {
     ...toolkit.actions,
     governed_action: (a) => confirmWorkItem(currentTenant().id, a.id),
     service_request: requests.action,
+    dk_send_telegram: sendAction,
   },
   panel: async () => ({ ...T.panel, items: [] }),
 };

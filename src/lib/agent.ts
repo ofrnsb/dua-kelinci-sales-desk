@@ -1,4 +1,4 @@
-import { isLimit, nextFree, resetAt, rest, usable } from "../platform/gateway/profiles.ts";
+import { isLimit, nextFree, resetAt, rest, tokenFor, usable } from "../platform/gateway/profiles.ts";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -54,7 +54,12 @@ function sdkEnv(profile: string | undefined, ownKey: string | null): Record<stri
     fs.mkdirSync(KEYED_CONFIG_DIR, { recursive: true });
     return { ...out, ANTHROPIC_API_KEY: ownKey, CLAUDE_CONFIG_DIR: KEYED_CONFIG_DIR };
   }
-  if (profile) out.CLAUDE_CONFIG_DIR = profile;
+  if (profile) {
+    out.CLAUDE_CONFIG_DIR = profile;
+    // A profile signed in through the clauded launcher has no credentials file, only its token in the Keychain.
+    const token = tokenFor(profile);
+    if (token) out.CLAUDE_CODE_OAUTH_TOKEN = token;
+  }
   return out;
 }
 

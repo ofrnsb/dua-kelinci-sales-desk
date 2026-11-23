@@ -1,10 +1,10 @@
-# Harbor Point Order Desk
+# Dua Kelinci Sales Desk
 
-This is the Harbor Point Order Desk, built on a fork of the Simpul agent platform (not the `agent-starter-ag` foundation). Read `README.md` for setup and architecture, and `DESIGN.md` for product and UX decisions.
+This is the Dua Kelinci Sales Desk, built on a fork of the Simpul agent platform (not the `agent-starter-ag` foundation). Read `README.md` for setup and architecture, and `DESIGN.md` for product and UX decisions.
 
 - Preserve hierarchical access rules: child units can narrow parent scope, and missing policy attributes fail closed.
 - Require confirmation for writes, configured approvals above thresholds, and preserve the hash-chained audit log.
-- Never write to `data-pack/`; the working ERP is rebuilt from it by `npm run reset`. Do not reset or delete an existing data store without explicit approval.
+- Never write to `data-pack/`; the working sales database is rebuilt from it by `npm run reset`. Do not reset or delete an existing data store without explicit approval.
 - Every route lives in `src/config/routes.ts`, every number in `src/config/*`, every user-facing word in `src/copy/*`. Everything is in English.
 - Run `npm run verify` after project changes.
 

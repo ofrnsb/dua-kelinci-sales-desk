@@ -81,7 +81,7 @@ export const ORG = {
   under: (name: string) => `Under ${name}`,
   create: "Create team",
   name: "Name",
-  namePh: "Order Desk",
+  namePh: "Regional Sales",
   code: "Code",
   codeHint: "Uppercase letters, digits and hyphens. Used in audit and references.",
   codePh: "FIN-AR-SBY",

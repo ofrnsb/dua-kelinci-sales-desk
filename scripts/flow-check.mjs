@@ -11,7 +11,7 @@ import { HOME_SECTIONS } from "../src/components/home-data.ts";
 import { SCENARIOS } from "../src/components/stress-fixtures.ts";
 import { BRICK_GALLERY } from "../src/components/bata/gallery.ts";
 import { env } from "../src/config/env.ts";
-import { PEOPLE } from "../src/platform/seed/tenant.ts";
+import { EMAIL_DOMAIN, PEOPLE } from "../src/platform/seed/tenant.ts";
 import { SIGN_IN_LIMIT } from "../src/config/server.ts";
 import { API, PAGES } from "../src/config/routes.ts";
 
@@ -53,11 +53,11 @@ if (SESSION) {
   const anon = await call("GET", API.chats);
   check("routes refuse a request without a session", anon.status === 401, anon.status);
   const wrong = await signInAs(emailOf(SESSION.userId), `${env.seedPassword}x`);
-  const unknown = await signInAs("nobody@harborpointsupply.example", env.seedPassword);
+  const unknown = await signInAs(`nobody@${EMAIL_DOMAIN}`, env.seedPassword);
   const [wrongBody, unknownBody] = [await wrong.json(), await unknown.json()];
   check("a wrong password is refused without a session", wrong.status === 401 && !wrong.headers.get("set-cookie"), wrong.status);
   check("an unknown email gets the same answer as a wrong password", unknown.status === 401 && unknownBody.error === wrongBody.error, JSON.stringify([wrongBody, unknownBody]));
-  const probe = `probe-${Date.now()}@harborpointsupply.example`;
+  const probe = `probe-${Date.now()}@${EMAIL_DOMAIN}`;
   for (let i = 0; i < SIGN_IN_LIMIT.failures; i++) await signInAs(probe, "not-the-password");
   const paused = await signInAs(probe, "not-the-password");
   check("repeated failures pause sign-in for that email", paused.status === 429, paused.status);
@@ -116,6 +116,8 @@ try {
   const missing = expected.filter((m) => !r.text.includes(m));
   check("each home section with data renders it", missing.length === 0 && (!first || r.text.includes(first)), `missing ${missing.join(", ") || first}`);
 
+  // The product's own checks that need no agent: its screens' data, scopes and gates.
+  if (product.checks) await product.checks({ call, check, login, base });
   if (agent) {
     console.log("  agent turn (haiku): engine");
     const t0 = await turn({ text: "Hello. In one sentence, what can you help me with?", model: "haiku" });

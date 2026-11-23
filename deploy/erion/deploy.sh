@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs on erion's GitHub Actions runner for every push (.github/workflows/deploy.yml): copies the checked-out commit
 # into the app folder, installs, builds, restarts the service, and fails the deploy if the app does not answer.
-# The app's data (./data: the ERP, people, decisions, audit log) and its environment file are never touched.
+# The app's data (./data: the sales database, people, decisions, audit log) and its environment file are never touched.
 set -euo pipefail
 SRC="${1:?usage: deploy.sh <checked-out source folder>}"
 APP="$HOME/apps/harbor-point"
@@ -17,7 +17,7 @@ SDK_VERSION="$(node -p "JSON.parse(require('fs').readFileSync('node_modules/@ant
 npm install --no-save --no-audit --no-fund "@anthropic-ai/claude-agent-sdk-$(node -p 'process.platform')-$(node -p 'process.arch')@$SDK_VERSION"
 set -a; . "$ENV_FILE"; set +a
 npm run build
-[ -f data/systems/harbor_erp.sqlite ] || npm run reset
+[ -f data/systems/dk_sales.sqlite ] || npm run reset
 systemctl --user restart harbor-point
 for _ in $(seq 1 30); do
   if curl -fsS -o /dev/null "http://127.0.0.1:$PORT/login"; then echo "deployed $(cat "$APP/.deployed-sha" 2>/dev/null || echo)"; exit 0; fi

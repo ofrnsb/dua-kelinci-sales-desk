@@ -51,11 +51,11 @@ export const API = {
   workspace: (unitId: string) => withQuery("/api/workspace", { unitId }),
   home: "/api/home",
   work: (id: string) => `/api/work/${q(id)}`,
-  inbox: "/api/inbox",
-  inboxRun: "/api/inbox/run",
-  inboxIngest: "/api/inbox/ingest",
-  inboxItem: (id: string) => `/api/inbox/${q(id)}`,
-  inboxCheck: (id: string) => `/api/inbox/${q(id)}/check`,
+  sales: (o: { unit?: string | null; region?: string | null; brand?: string | null } = {}) => {
+    const params = Object.fromEntries(Object.entries(o).filter((e): e is [string, string] => Boolean(e[1])));
+    return Object.keys(params).length ? withQuery("/api/sales", params) : "/api/sales";
+  },
+  salesTelegram: "/api/sales/telegram",
   action: (id: string) => `/api/actions/${q(id)}`,
   uiGuard: "/api/ui-guard",
   mcp: "/api/mcp",

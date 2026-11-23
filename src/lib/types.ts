@@ -82,7 +82,7 @@ export type Source = { url: string; title: string; host: string };
 
 /** Chats belong to one user acting as one unit through one agent (Simpul). Older chats without them are hidden. */
 export type ChatSummary = { id: string; title: string; createdAt: string; updatedAt: string; userId?: string; unitId?: string; projectId?: string };
-/** `origin: "triage"` marks the agent's working transcript for one inbox email: kept for the audit, left out of chat history. */
+/** `origin: "triage"` marks a background agent transcript: kept for the audit, left out of chat history. */
 export type Chat = ChatSummary & { sessionId: string | null; model: string; messages: Message[]; notes: string[]; origin?: "triage" };
 
 export type StreamEvent =

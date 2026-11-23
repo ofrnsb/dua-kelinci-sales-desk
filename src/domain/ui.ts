@@ -1,6 +1,6 @@
-// Client-side identity of the Harbor Point Order Desk. Everything the shell shows that is not data lives here.
+// Client-side identity of the Dua Kelinci Sales Desk. Everything the shell shows that is not data lives here.
 import { BRAND } from "../copy/brand.ts";
-import { INBOX } from "../copy/orders.ts";
+import { SALES_UI } from "../copy/sales.ts";
 type Capability = {
   icon: "track" | "return" | "compare" | "metrics" | "calendar" | "users" | "search" | "star" | "shield" | "doc" | "pin" | "wallet";
   title: string;
@@ -9,24 +9,24 @@ type Capability = {
 };
 
 export const ui = {
-  /** The rail shows one name: the company. "Order Desk" is already the team card right under it. */
+  /** The rail shows one name: the company. The team card right under it names the team. */
   product: BRAND.company,
   tagline: "",
   agent: BRAND.product,
   role: "",
   title: BRAND.title,
-  description: "An agent that works the order inbox inside Harbor Point's ERP, with people approving anything risky.",
-  greeting: "Work queue",
-  placeholder: "Ask about an order, a customer or stock",
-  panelTitle: INBOX.panelTitle,
-  /** Projects (a narrower data scope per conversation) are a platform feature the Order Desk does not use. */
+  description: "Dua Kelinci's sales by region and brand, the outlets that need a visit, and the summary sales managers read in Telegram.",
+  greeting: SALES_UI.title,
+  placeholder: "Ask about a region, a brand, an outlet or a salesman",
+  panelTitle: SALES_UI.weakest(5),
+  /** Projects (a narrower data scope per conversation) are a platform feature the Sales Desk does not use. */
   projects: false,
   capabilities: [
-    { icon: "track", title: "Today's inbox", line: "Emails received on 2 Nov, by request type", send: "Summarize today's inbound emails by request type." },
-    { icon: "shield", title: "Customers on credit hold", line: "Who is blocked and what they owe", send: "Which customers are on credit hold, and what do they owe?" },
-    { icon: "metrics", title: "Out of stock", line: "Products with nothing available, and supply due", send: "Which products have no available stock, and when is supply due?" },
-    { icon: "wallet", title: "Open orders", line: "Open and partially shipped sales orders", send: "List the open and partially shipped sales orders with their customers." },
-  ] as Capability[],
+    { icon: "metrics", title: "Last month by region", line: "Net sales, October against September", send: "How did each region do last month against the month before, and which branch is behind each move?" },
+    { icon: "star", title: "Brands that moved", line: "Which brands grew and which fell", send: "Which brands grew and which fell last month, and in which regions?" },
+    { icon: "users", title: "Salesmen", line: "Net sales and outlets per salesman", send: "Rank the salesmen by net sales last month, with how many outlets each served." },
+    { icon: "pin", title: "Outlets to visit", line: "The weakest outlets and what to do", send: "Which five outlets need a visit this week, and what should each salesman bring?" },
+] as Capability[],
   layout: "workbench",
   home: ["metrics", "suggestion-cards"],
   homeVisual: "wide",

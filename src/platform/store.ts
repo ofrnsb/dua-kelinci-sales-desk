@@ -7,7 +7,6 @@ import type {
   ActionTemplate, AuditEvent, CatalogObject, Connection, DataProfile, Membership, ModelRoute, OrgUnit, Pin, Project, Tenant, UsageRow, User, WorkItem,
 } from "./contract.ts";
 import type { TkDocument, TkMessage, TkNote, TkReminder, TkTask, TkWatch } from "../domain/toolkit/records.ts";
-import type { Triage } from "../domain/orders/types.ts";
 import { env } from "../config/env.ts";
 import { AUDIT_PAGE, USAGE_ROWS_MAX } from "../config/server.ts";
 import { ERR } from "../copy/server.ts";
@@ -16,7 +15,6 @@ export type Kinds = {
   tenant: Tenant; unit: OrgUnit; user: User; connection: Connection; catalog: CatalogObject;
   profile: DataProfile; action: ActionTemplate; route: ModelRoute; work: WorkItem; project: Project; pin: Pin;
   tk_document: TkDocument; tk_message: TkMessage; tk_task: TkTask; tk_note: TkNote; tk_reminder: TkReminder; tk_watch: TkWatch;
-  triage: Triage;
 };
 export type Kind = keyof Kinds;
 

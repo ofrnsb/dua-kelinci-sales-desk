@@ -1,14 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import Database from "better-sqlite3";
 import type { ActionTemplate } from "../src/platform/contract.ts";
 import { classifyColumn, columnType, humanLabel } from "../src/platform/classify.ts";
 import { compileAction, parseAmount } from "../src/platform/catalog.ts";
-import { seedErp } from "../src/platform/seed/erp.ts";
-import { DATA_PACK_DB, ERP_TABLES } from "../src/config/erp.ts";
 
 test("classifyColumn reads sensitivity from column names", () => {
   for (const n of ["ssn", "bank_account_no", "base_salary", "birth_date", "religion"]) assert.equal(classifyColumn(n, "text", []), "restricted", n);
@@ -89,22 +83,4 @@ test("compileAction coerces numbers and dates and requires a key for updates", (
   assert.throws(() => compileAction(t, { priority: "two" }, "SO-24051", ctx), /must be a number/);
   assert.throws(() => compileAction(t, { priority: 1, requested_date: "Thursday" }, "SO-24051", ctx), /must be a date/);
   assert.throws(() => compileAction(t, { priority: 1 }, "", ctx), /needs the record key/);
-});
-
-test("the working ERP is a typed, consistent copy of the data pack", () => {
-  const file = seedErp(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "harbor-erp-")), "erp.sqlite"));
-  const db = new Database(file, { readonly: true });
-  const pack = new Database(path.resolve(DATA_PACK_DB), { readonly: true });
-  const count = (d: Database.Database, t: string) => (d.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n;
-  const packName: Record<string, string> = { [ERP_TABLES.inbox]: "" };
-  for (const t of Object.values(ERP_TABLES).filter((t) => packName[t] === undefined)) assert.equal(count(db, t), count(pack, t), t);
-  assert.equal(count(db, ERP_TABLES.inbox), 40, "the day's 40 emails are loaded");
-  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), [], "every reference resolves");
-  assert.equal((db.prepare(`SELECT typeof(credit_limit) AS t FROM ${ERP_TABLES.customers} LIMIT 1`).get() as { t: string }).t, "real");
-  // Allocated stock is exactly the unshipped quantity of orders that have not fully shipped.
-  const unshipped = db.prepare(`SELECT l.sku, SUM(l.qty_ordered - l.qty_shipped) AS q FROM ${ERP_TABLES.orderLines} l JOIN ${ERP_TABLES.orders} o USING (so_number) WHERE o.status <> 'SHIPPED' GROUP BY l.sku`).all() as { sku: string; q: number }[];
-  const allocated = new Map((db.prepare(`SELECT sku, allocated FROM ${ERP_TABLES.inventory} WHERE allocated > 0`).all() as { sku: string; allocated: number }[]).map((r) => [r.sku, r.allocated]));
-  assert.deepEqual(new Map(unshipped.filter((r) => r.q > 0).map((r) => [r.sku, r.q])), allocated);
-  pack.close();
-  db.close();
 });

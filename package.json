@@ -1,5 +1,5 @@
 {
-  "name": "harbor-point-order-desk",
+  "name": "dua-kelinci-sales-desk",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -14,8 +14,7 @@
     "test": "node --test tests/*.test.ts",
     "verify": "node --env-file-if-exists=.env.local scripts/verify.mjs",
     "reset": "node --env-file-if-exists=.env.local scripts/reset.mjs",
-    "seed": "node --env-file-if-exists=.env.local scripts/seed-chats.mjs",
-    "triage-report": "node --env-file-if-exists=.env.local scripts/triage-report.mjs"
+    "seed": "node --env-file-if-exists=.env.local scripts/seed-chats.mjs"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.314",

@@ -9,7 +9,7 @@ export const env = {
   /** Where the working ERP lives, when not at the default path (tests point it at a throwaway copy). */
   get erpDb() { return read("SIMPUL_ERP_DB"); },
   /** A deployment without the host's Claude login: every person signs in with their own Anthropic API key. */
-  /** Public host names this deployment answers on, comma separated (e.g. harborpoint.example.com). */
+  /** Public host names this deployment answers on, comma separated (e.g. sales.example.com). */
   get publicHosts() { return (read("SIMPUL_PUBLIC_HOSTS") ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean); },
   get agentKeyRequired() { return read("SIMPUL_AGENT_KEY_REQUIRED") === "true"; },
   get tenant() { return read("SIMPUL_TENANT"); },
@@ -27,6 +27,9 @@ export const env = {
   get claudeOauthToken() { return read("CLAUDE_CODE_OAUTH_TOKEN"); },
   /** Where the app's own Codex login lives (CODEX_HOME for the agent), apart from the developer's ~/.codex. */
   get codexHome() { return read("APP_CODEX_HOME"); },
+  /** The sales managers' Telegram chat: a bot token from @BotFather and the chat id the bot posts to. Both, or no sending. */
+  get telegramBotToken() { return read("TELEGRAM_BOT_TOKEN"); },
+  get telegramChatId() { return read("TELEGRAM_CHAT_ID"); },
   get osUser() { return read("USER"); },
   get appUrl() { return read("APP_URL"); },
   get verifyAgent() { return read("VERIFY_AGENT") !== "0"; },

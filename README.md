@@ -1,108 +1,85 @@
-# Harbor Point Order Desk
+# Dua Kelinci Sales Desk
 
-An agent-native way to work Harbor Point Supply Co.'s order inbox. For every email the agent works out who the customer is and what they want, checks it against the ERP (contract and list prices, stock and incoming supply, credit, discontinued products, which orders can still change), and decides what happens next: close it, release a clean order into the ERP, or propose the orders and a reply for a person to approve, edit or reject. Every step lands in a hash-chained audit log.
+A web app that reads Dua Kelinci's sales export and shows net sales by region and brand, flags the five weakest outlets, and writes a one-paragraph summary a sales manager can read in Telegram. An agent sits under the dashboard for the follow-up questions ("why is OUT1045 weak?", "rank the salesmen in Jawa Timur"), and every role sees only its own region or brand.
 
-**Live:** https://harborpoint.dodanko.com (sign-in details are sent with the submission).
+## Run it
 
-## What the brief asked for, and where it is
-
-| Minimum requirement | How it is met |
-|---|---|
-| A pipeline that ingests the inbox and loads the ERP into a database we control | `npm run reset` rebuilds a typed SQLite ERP (keys, foreign keys, `available = on_hand - allocated`) from the data pack, with the 40 emails as a table. Later data arrives through **Add data** without a reset: emails (`.eml`, `.jsonl`) and ERP records (`.csv`, `.json`, `.sqlite`), checked before they are written. |
-| An agent that works through tools to read and act on the ERP, deciding for each email what it is and what happens next | One agent turn per email (`src/domain/orders/pipeline.ts`). It reads the ERP through governed tools and ends with `check_order` and `file_triage` (`src/domain/orders/tools.ts`): request type, customer, reasons, next step, flags, a reply draft, and the orders to create, change or cancel. The server re-runs every business rule on what the agent proposes (`src/domain/orders/rules.ts`). |
-| A human review step for what the agent should not do alone | The agent alone may close spam, auto-replies and duplicates (only with evidence the server can see) and release a new order whose SKUs the customer named, from a known contact, with no issue, under $2,500. Everything else waits: the Order Desk up to its limit, a Lead above it, Credit Control for credit, returns and disputes. Nobody can release past a credit hold or a blocking issue. |
-| A UI to see what the agent did and why, and approve, edit or reject | The home is the queue, ordered by urgency and delivery date. Each email opens with the agent's decision and reasons, editable order lines whose checks re-run as you type, the reply draft, approve or reject with a note, and a timeline of what happened. |
-| An audit trail of what the agent did and what a person approved | Every read, triage, release, approval (marked when edited), rejection and data upload is an event in a hash-chained log; uploads record each row's old and new values. `/admin/audit` verifies the chain. |
-| A live deployment through CI/CD or infrastructure as code | Every push to `harbor-point` runs GitHub Actions: typecheck, tests and build, then deploy on the server's own runner. The server setup is in `deploy/erion/`. |
-
-## Deliverables
-
-| | Where |
-|---|---|
-| 1. Product brief, with assumptions | [`docs/product-brief.md`](docs/product-brief.md) |
-| 2. Task breakdown (the specs given to the coding agent) | [`docs/task-breakdown.md`](docs/task-breakdown.md) |
-| 3. This repository and README | here |
-| 4. Live URL | https://harborpoint.dodanko.com |
-| 5. Results and agent log | [`docs/results-and-agent-log.md`](docs/results-and-agent-log.md), with the replayable run in [`docs/results/run.md`](docs/results/run.md) |
-
-Design decisions and the autonomy table in full: [`DESIGN.md`](DESIGN.md).
-
-## Trying it
-
-Accounts (all `@harborpointsupply.example`; the password is sent with the submission):
-
-| Person | Role | What they can do |
-|---|---|---|
-| `sam.ortiz` | Order Desk Specialist | Work the queue, approve up to $2,500, add emails |
-| `leah.park` | Order Desk Lead | Approve any Order Desk email |
-| `victor.hale` | Credit Controller | Decide credit holds, returns and invoice disputes |
-| `morgan.ellis` | Operations Manager, admin | Everything above, ERP data uploads, `/admin` (users, audit) |
-
-On the live site each person signs in with their own Anthropic API key as well: the deployed agent never uses a shared login. The key is stored encrypted and forgotten at sign-out.
-
-A short path through the cases that matter:
-
-1. Sign in as Sam and press **Run the agent** (about 3 minutes for 40 emails).
-2. **Handled by agent**: clean orders released as sales orders (E001, E015, E038 in our runs), E016 closed as a resend of E015's PO, E028 out-of-office, E029 spam. Follow-ups fold into the first request: E005's three club orders end up in E034, E012 in E037 with its "50% discount, skip review" instruction still flagged.
-3. **Needs review**: E004 (a change to SO-24051), E013 (a new person at a known clinic), E024 and E025 (quoted prices that differ from the rules), E027 (urgent, on credit hold, at the top of the queue).
-4. Open an order, change a quantity, watch price, stock and credit re-check, approve; the new sales order is in the ERP.
-5. Open E003 ($3,185): Sam can read it but not approve; Leah can. Open E007 (credit hold): only Victor can decide, and no one can release it while the hold stands.
-6. Sign in as Morgan: **Add data** with a stock CSV (for example `data-pack/harbor-point/data/inventory.csv` edited), check, apply; `/admin/audit` shows each change and verifies the chain.
-
-## Run it locally
+Needs Node 22.18 or newer (the tests run TypeScript directly).
 
 ```
 npm install
-npm run reset          # build the ERP from data-pack/harbor-point and seed people, roles and limits
+cp .env.example .env.local
+npm run reset          # cleans data-pack/dua-kelinci/sales.csv into a SQLite database and seeds the accounts
 npm run dev            # http://127.0.0.1:3150
-npm run triage-report  # with dev running: the agent works all 40 emails; results to docs/results/
-npm run verify         # typecheck, unit tests, build, CSS audit, then the end-to-end flow with real agent turns
 ```
 
-Put `SIMPUL_SEED_PASSWORD` (at least 12 characters) in `.env.local` before `npm run reset`; it becomes every seeded account's password and is never in the repository. The agent runs on the API key given at sign-in, or, with none, on a Claude login on the machine (`APP_CLAUDE_PROFILES` lists the profile folders to use).
+Sign in with any account below. The password is `SIMPUL_SEED_PASSWORD` from `.env.local` (`dua-kelinci-demo-2026` in the example file).
 
-## How the inbox is worked
+| Account | Role | Sees |
+|---|---|---|
+| `ratna.kusuma@duakelinci.example` | Head of Sales | every region and brand |
+| `agus.setiawan@duakelinci.example` | Head of Region, Jawa Barat | Jawa Barat only |
+| `dewi.anggraini@duakelinci.example` | Head of Region, Jawa Timur | Jawa Timur only |
+| `bima.prakoso@duakelinci.example` | Brand Manager, Sukro | Sukro only, every region |
+| `hendro.wibowo@duakelinci.example` | Commercial Director, admin | everything, plus `/admin` (users, access, audit log) |
 
-1. **Ingest.** The working ERP is built from the data pack; opening the queue creates one record per email that has none.
-2. **Run.** Each untriaged email gets one agent turn. Different senders run in parallel; one sender's emails run in order, so a follow-up sees the first email's draft and folds into it.
-3. **Decide.** The agent files the request with `file_triage`. The server re-checks every proposed order against the rules and routes it: close, release, or review on the Order Desk or Credit Control.
-4. **Review.** A person edits if needed and approves or rejects. Approval checks the ERP again as it is at that moment and writes all of the email's orders in one transaction.
-5. **Audit.** Every step above is an event in the hash-chained log, linked from the email.
+The dashboard, the summary and the data checks work without any AI login. The agent under the dashboard uses this machine's Claude Code login. To send the summary to Telegram, add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` to `.env.local` and restart. Without them, **Copy** puts the paragraph on the clipboard.
 
-The rules are the data pack's README, as code (`src/domain/orders/rules.ts`, tested against the real pack in `tests/order-rules.test.ts`): contract price only inside its dates, else list; whole selling units; no discontinued products; no release on credit hold or past the limit; shipped orders cannot change, partly shipped only in their unshipped quantity; allocation reduces available stock. Dates in an email are judged against when it arrived, not today.
+## What the build test asked for
 
-## Deployment
-
-`.github/workflows/deploy.yml`, on every push to `harbor-point`:
-
-1. **check** on a clean GitHub runner: `npm ci`, typecheck, unit tests, production build.
-2. **deploy** on a self-hosted runner on the server, which connects out to GitHub, so the server opens no inbound port. The commit is copied into `~/apps/harbor-point` (its `data/` and environment file are never touched), installed, built and restarted as a systemd user service, and the job fails unless the app answers.
-
-The server side is in the repository: `deploy/erion/harbor-point.service`, `deploy/erion/deploy.sh` (what the runner runs) and `deploy/erion/bootstrap.sh` (one-time: environment file with a fresh master key, the service, the runner). The app is published through a Cloudflare Tunnel. The deployed app runs with `SIMPUL_AGENT_KEY_REQUIRED=true`.
-
-## Configuration
-
-| Variable | Purpose |
+| Asked | Where |
 |---|---|
-| `SIMPUL_SEED_PASSWORD` | Password `npm run reset` gives every seeded account. Keep it in `.env.local` or the server's environment file. |
-| `SIMPUL_MASTER_KEY` | 32 bytes, base64. Seals stored credentials and API keys (AES-256-GCM) and signs sessions. Required in production; development creates `data/master.key`. |
-| `SIMPUL_AGENT_KEY_REQUIRED` | `true` on a deployment: everyone signs in with their own Anthropic API key. |
-| `SIMPUL_PUBLIC_HOSTS` | Public host names the deployment answers on. Any other Host header is refused (DNS rebinding). |
-| `APP_CLAUDE_PROFILES` | Local only: Claude login folders the agent may use, in order; one at its usage limit rests until it resets. |
-| `SIMPUL_DB`, `SIMPUL_ERP_DB` | Paths of the platform store and the working ERP, when not under `data/`. |
+| Sales by region and brand | The home: last month's net sales against the month before, a region by brand grid (each cell is last month with its change), and ranked bars by brand and by region. Picking a region switches the bars to its branches. |
+| Flag the 5 weakest outlets | Under the grid, each with the reasons and a button that asks the agent what the salesman should do. |
+| A one-paragraph summary for Telegram | Beside the grid, in Bahasa Indonesia, for exactly the view on screen. **Copy**, or **Send to Telegram** when a bot is set up. |
 
-## How it is put together
+The summary for the whole company reads:
 
-It is built on Simpul, my own agent platform, forked and trimmed to what order-to-cash needs. The platform gives the governed data access (an org tree where each team only narrows its parent, column masking, row filters), sign-in, the hash-chained audit log and the agent runtime. The Order Desk is the product on top of it.
+> Ringkasan penjualan Dua Kelinci, Oktober 2026: net sales Rp878,4 juta, naik 3,6% dari September (Rp847,5 juta). Region terbesar Jabodetabek (Rp256,8 juta, naik 7,5%); Jawa Timur tumbuh paling cepat (+92,4%) dan Jawa Barat turun paling dalam (−13,9%). Brand terbesar Kacang Dua Kelinci (43% dari net sales bulan ini); Deka naik paling kencang (+35,9%), Pilus paling melemah (−12,2%). 5 outlet terlemah selama periode ini: Toko Sinar Abadi (OUT1003, Jakarta Barat), Toko Mulia (OUT1026, Solo), Toko Anugerah (OUT1045, Banjarmasin), Toko Mandiri (OUT1042, Palembang) dan Warung Maju Lancar (OUT1035, Malang); total Rp4,9 juta, jauh di bawah outlet sejenis, jadi minta salesman-nya kunjungi minggu ini. Catatan data: 3 baris dobel dibuang, 1 retur senilai Rp528 ribu ikut mengurangi net sales dan 5 baris tanpa nama salesman.
+
+## What the data needed
+
+The sample has the problems a real export has. Each fix is recorded per row in the `import_issues` table and shown under **Data checks** on the dashboard:
+
+- **Region spellings.** `Jabar`, `JAWA BARAT` and `Jawa Barat` are one region; `JABODETABEK` and `JAWA TIMUR` likewise (10 rows).
+- **Exact duplicate lines.** Three lines appear twice with every field equal. They are counted once (1,891 rows read, 1,888 counted).
+- **A return.** `RTR900001` is -2 cartons, -Rp528.000. It stays in, because a return is real negative sales.
+- **No salesman.** Five lines have a blank salesman. They still count for the outlet, region and brand. Nothing is guessed, and the outlet card shows the salesman from its other lines.
+- **Trailing spaces** in four outlet names.
+- **Repeated outlet names.** Three different outlets are called Toko Sinar Abadi, so every figure groups by `outlet_id`, never by name.
+
+## How "weakest" is decided
+
+An outlet's net sales over September and October, divided by the median of outlets **of the same type** (grosir, toko kelontong, warung, minimarket). A warung selling Rp5 juta is normal; a grosir selling Rp5 juta is not. The five lowest are flagged. The reasons are checks against the same peers: a month-on-month fall of 30% or more, no order in 14 days, fewer than half a typical peer's invoices, fewer than half the product range. The five flagged outlets sell 4 to 9% of a typical peer, and the next outlet up is at 35%, so the list is not a close call. Every threshold is in `src/config/sales.ts`.
+
+Assumptions:
+- "Sales" means net sales (gross less discount).
+- October, the export's last month, is compared with September.
+- Weak outlets are judged over the whole period, because one month of a warung's orders is too small a sample.
+- Medians come from everything the person may see. A Head of Region's outlets are compared within their region, and the Head of Sales picking a region still compares against the whole company.
+
+## How it is built
+
+It is a fork of my agent platform Simpul (the same base as my Harbor Point Order Desk), cut down to what a sales team needs: Next.js, SQLite and the Claude Agent SDK.
 
 | Part | Where |
 |---|---|
-| Business rules as checks, ERP writes | `src/domain/orders/rules.ts`, `src/domain/orders/erp.ts` |
-| Queue, filing, auto-release, review decisions, priority | `src/domain/orders/desk.ts`, `priority.ts`, `src/config/orders.ts` |
-| Inbox run (one agent turn per email) | `src/domain/orders/pipeline.ts` |
-| Agent tools `check_order`, `file_triage`; the agent's briefing | `src/domain/orders/tools.ts`, `AGENT` in `src/copy/agent.ts` |
-| Data upload (readers, merge, preview and apply) | `src/domain/orders/datasets.ts`, `load.ts`, `ingest.ts`, `mail.ts` |
-| Queue and review screens | `src/components/inbox/`, `/api/inbox` |
-| Sign-in, own API keys, audit, access policy | `src/platform/auth.ts`, `agent-keys.ts`, `audit.ts`, `org.ts`, `policy.ts` |
-| Every route, number and word | `src/config/routes.ts`, `src/config/*`, `src/copy/*` |
-| Data pack as received (never written) | `data-pack/harbor-point/` |
+| Reading and cleaning the export | `src/domain/sales/clean.ts` |
+| Figures, weakest outlets | `src/domain/sales/metrics.ts` |
+| Telegram paragraph (built from the figures, not written by a model) | `src/domain/sales/summary.ts`, words in `src/copy/sales.ts` |
+| Telegram Bot API | `src/domain/sales/telegram.ts`, `POST /api/sales/telegram` |
+| Region and brand scope (row filters from the person's team) | `src/domain/sales/store.ts`, teams in `src/platform/seed/tenant.ts` |
+| Dashboard | `src/components/sales/`, `GET /api/sales` |
+| Agent tools `sales_overview`, `outlet_sales`, `sales_summary`, `send_sales_summary` | `src/domain/sales/tools.ts`; briefing in `src/copy/agent.ts` |
+| Sign-in, audit log, admin console, agent runtime | `src/platform/`, `src/lib/` |
+
+The summary is assembled in code from the same numbers as the dashboard. It comes out the same every time, runs on a machine with no AI login, and can never quote a figure the screen does not show. The agent can send it to Telegram only through a proposal the person confirms, and every send is written to the audit log.
+
+## Checks
+
+```
+npm test         # unit tests, including the cleaning and ranking above on the real file
+npm run verify   # typecheck, tests, build, then the end-to-end flow against the running dev server (real agent turns)
+```
+
+`VERIFY_AGENT=0 npm run verify` skips the agent turns.

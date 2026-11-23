@@ -1,13 +1,13 @@
-/* Order Desk: one raised surface lit from the top left, and one light on it: the blue the agent adds on top of the data.
+/* Sales Desk: one raised surface lit from the top left, and one light on it: the chilli red the agent adds on top of the data.
    Panels rise out of the surface, the parts inside them sink into it (wells), so nothing is a box in a box. Findings
    speak in serif, numbers read as instruments, and every answer carries the threads of the systems it was woven from. */
 :root {
-  --ap-backdrop: #e8ecf2;
-  --ap-surface: #edf0f5;
-  --ap-ink: #0f1b33;
-  --ap-ink-2: #38435a;
-  --ap-ink-3: #424c62;
-  --ap-accent: #1a3fc0;
+  --ap-backdrop: #efe9e1;
+  --ap-surface: #f5f0e9;
+  --ap-ink: #22140e;
+  --ap-ink-2: #4b3a31;
+  --ap-ink-3: #574539;
+  --ap-accent: #9e1a1d;
   --ap-accent-ink: #ffffff;
   --ap-accent-tint: color-mix(in srgb, var(--ap-accent) 9%, var(--ap-surface));
   --ap-good: #065a36;
@@ -32,17 +32,17 @@
   --ap-density: 1;
   /* Depth without a highlight: a raised part casts one soft shadow below it, a well is shaded on its inside edge. */
   --sp-hi: transparent;
-  --sp-lo: rgba(28, 44, 78, 0.12);
-  --sp-raise: 0 1px 2px rgba(28, 44, 78, 0.05), 0 14px 34px -14px rgba(28, 44, 78, 0.22);
-  --sp-raise-s: 0 1px 2px rgba(28, 44, 78, 0.05), 0 8px 20px -10px rgba(28, 44, 78, 0.22);
-  --sp-raise-xs: 0 1px 2px rgba(28, 44, 78, 0.06), 0 4px 12px -6px rgba(28, 44, 78, 0.2);
-  --sp-well: inset 0 2px 6px rgba(28, 44, 78, 0.09);
-  --sp-well-s: inset 0 1px 3px rgba(28, 44, 78, 0.1);
-  --sp-accg: linear-gradient(140deg, #4a78ff 0%, #1f47d6 48%, #13319f 100%);
+  --sp-lo: rgba(78, 44, 24, 0.12);
+  --sp-raise: 0 1px 2px rgba(78, 44, 24, 0.05), 0 14px 34px -14px rgba(78, 44, 24, 0.22);
+  --sp-raise-s: 0 1px 2px rgba(78, 44, 24, 0.05), 0 8px 20px -10px rgba(78, 44, 24, 0.22);
+  --sp-raise-xs: 0 1px 2px rgba(78, 44, 24, 0.06), 0 4px 12px -6px rgba(78, 44, 24, 0.2);
+  --sp-well: inset 0 2px 6px rgba(78, 44, 24, 0.09);
+  --sp-well-s: inset 0 1px 3px rgba(78, 44, 24, 0.1);
+  --sp-accg: linear-gradient(140deg, #e0463a 0%, #b5231f 48%, #861417 100%);
   --sp-goodg: linear-gradient(140deg, #30d395, #0b8a55);
-  --sp-glow: 0 8px 18px -8px rgba(37, 99, 255, 0.5);
+  --sp-glow: 0 8px 18px -8px rgba(190, 40, 30, 0.45);
   --ap-lift: var(--sp-raise-s);
-  --ap-lift-hover: 0 1px 2px rgba(28, 44, 78, 0.06), 0 12px 26px -10px rgba(28, 44, 78, 0.26);
+  --ap-lift-hover: 0 1px 2px rgba(78, 44, 24, 0.06), 0 12px 26px -10px rgba(78, 44, 24, 0.26);
   --ap-float: var(--sp-raise);
   --ap-hairline: color-mix(in srgb, var(--ap-ink) 8%, transparent);
   --sp-rule: color-mix(in srgb, var(--ap-ink) 16%, transparent);
@@ -51,13 +51,13 @@
   --ap-d2: 180ms;
   --ap-d3: 240ms;
   --ap-measure: 780px;
-  --ap-stage-max: 1040px;
+  --ap-stage-max: 1180px;
 
   --sp-stamp: var(--ap-good);
   /* Chart inks, in this order for every chart (validated on #edf0f5: colour-blind separation >= 11.1, normal >= 19.2,
      every ink >= 3:1 against the surface). */
-  --sp-series-1: #2563ff;
-  --sp-series-2: #c2410c;
+  --sp-series-1: #b5231f;
+  --sp-series-2: #1f5fbf;
   --sp-series-3: #0e8f7e;
   --sp-series-4: #b7791f;
   /* Source threads: the colour of each system an answer was woven from, on the edge of what it fed. */

@@ -1,87 +1,36 @@
-// Builds Harbor Point's working ERP from the read-only data pack: typed columns, keys, and the day's inbox as a
-// table. Every reset rebuilds it from the pack, so the snapshot at 07:00 can be replayed as often as needed.
+// Builds the working sales database from the read-only export: cleaned invoice lines with typed columns and keys,
+// the outlets and products they name, and every change cleaning made. Every reset rebuilds it from the export.
 import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
-import { DATA_PACK_DB, DATA_PACK_EMAILS, DATA_PACK_INBOX, ERP_DB, ERP_TABLES as T } from "../../config/erp.ts";
-import { fingerprint, parseEml } from "../../domain/orders/mail.ts";
+import { DATA_PACK_SALES, ERP_DB, ERP_TABLES as T } from "../../config/erp.ts";
+import { cleanSales } from "../../domain/sales/clean.ts";
 
 const SCHEMA = `
-CREATE TABLE ${T.customers} (
-  customer_id TEXT PRIMARY KEY, name TEXT NOT NULL, payment_terms TEXT NOT NULL,
-  credit_limit REAL NOT NULL, open_balance REAL NOT NULL, status TEXT NOT NULL CHECK (status IN ('ACTIVE', 'CREDIT_HOLD')));
-CREATE TABLE ${T.contacts} (
-  email TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES ${T.customers}, name TEXT NOT NULL, role TEXT NOT NULL);
-CREATE TABLE ${T.shipTos} (
-  ship_to_id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES ${T.customers}, name TEXT NOT NULL, address TEXT NOT NULL,
-  is_default INTEGER NOT NULL CHECK (is_default IN (0, 1)));
+CREATE TABLE ${T.outlets} (
+  outlet_id TEXT PRIMARY KEY, outlet_name TEXT NOT NULL, outlet_type TEXT NOT NULL, branch TEXT NOT NULL, region TEXT NOT NULL);
 CREATE TABLE ${T.products} (
-  sku TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL, sell_uom TEXT NOT NULL CHECK (sell_uom IN ('CS', 'EA')),
-  pack TEXT NOT NULL, list_price REAL NOT NULL, status TEXT NOT NULL CHECK (status IN ('ACTIVE', 'DISCONTINUED')),
-  replaced_by TEXT REFERENCES ${T.products});
-CREATE TABLE ${T.prices} (
-  customer_id TEXT NOT NULL REFERENCES ${T.customers}, sku TEXT NOT NULL REFERENCES ${T.products}, unit_price REAL NOT NULL,
-  valid_from TEXT NOT NULL, valid_to TEXT NOT NULL, PRIMARY KEY (customer_id, sku, valid_from));
-CREATE TABLE ${T.inventory} (
-  sku TEXT PRIMARY KEY REFERENCES ${T.products}, on_hand INTEGER NOT NULL, allocated INTEGER NOT NULL, available INTEGER NOT NULL,
-  CHECK (available = on_hand - allocated));
-CREATE TABLE ${T.incoming} (
-  supplier_po TEXT NOT NULL, sku TEXT NOT NULL REFERENCES ${T.products}, qty INTEGER NOT NULL, expected_date TEXT NOT NULL,
-  PRIMARY KEY (supplier_po, sku));
-CREATE TABLE ${T.orders} (
-  so_number TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES ${T.customers}, ship_to_id TEXT NOT NULL REFERENCES ${T.shipTos},
-  customer_po TEXT, order_date TEXT NOT NULL, requested_date TEXT, status TEXT NOT NULL);
-CREATE TABLE ${T.orderLines} (
-  so_number TEXT NOT NULL REFERENCES ${T.orders}, line_no INTEGER NOT NULL, sku TEXT NOT NULL REFERENCES ${T.products},
-  qty_ordered INTEGER NOT NULL, qty_shipped INTEGER NOT NULL, unit_price REAL NOT NULL, PRIMARY KEY (so_number, line_no),
-  CHECK (qty_shipped <= qty_ordered));
-CREATE TABLE ${T.inbox} (
-  email_id TEXT PRIMARY KEY, received_at TEXT NOT NULL, from_name TEXT NOT NULL, from_email TEXT NOT NULL, to_address TEXT NOT NULL,
-  subject TEXT NOT NULL, body TEXT NOT NULL, attachments TEXT NOT NULL,
-  message_id TEXT UNIQUE, fingerprint TEXT NOT NULL UNIQUE);
+  sku TEXT PRIMARY KEY, brand TEXT NOT NULL, price_per_carton_idr INTEGER NOT NULL);
+CREATE TABLE ${T.lines} (
+  line_id INTEGER PRIMARY KEY, invoice_date TEXT NOT NULL, invoice_no TEXT NOT NULL, region TEXT NOT NULL, branch TEXT NOT NULL,
+  outlet_id TEXT NOT NULL REFERENCES ${T.outlets}, salesman TEXT, brand TEXT NOT NULL, sku TEXT NOT NULL REFERENCES ${T.products},
+  qty_carton INTEGER NOT NULL, price_per_carton_idr INTEGER NOT NULL, gross_sales_idr INTEGER NOT NULL, discount_idr INTEGER NOT NULL,
+  net_sales_idr INTEGER NOT NULL, is_return INTEGER NOT NULL CHECK (is_return IN (0, 1)));
+CREATE INDEX ${T.lines}_region ON ${T.lines} (region, brand);
+CREATE INDEX ${T.lines}_outlet ON ${T.lines} (outlet_id, invoice_date);
+CREATE TABLE ${T.issues} (
+  issue_id INTEGER PRIMARY KEY, source_row INTEGER NOT NULL, kind TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL, region TEXT);
+CREATE TABLE ${T.imports} (
+  source_file TEXT NOT NULL, rows_read INTEGER NOT NULL, lines_counted INTEGER NOT NULL, imported_at TEXT NOT NULL);
 `;
-
-/** The pack stores every column as text; this is the one place it is cast. */
-const COPY = `
-INSERT INTO ${T.customers} SELECT customer_id, name, payment_terms, CAST(credit_limit AS REAL), CAST(open_balance AS REAL), status FROM pack.customers;
-INSERT INTO ${T.contacts} SELECT email, customer_id, name, role FROM pack.customer_contacts;
-INSERT INTO ${T.shipTos} SELECT ship_to_id, customer_id, name, address, CAST(is_default AS INTEGER) FROM pack.ship_to_addresses;
-INSERT INTO ${T.products} SELECT sku, name, category, sell_uom, pack, CAST(list_price AS REAL), status, NULLIF(replaced_by, '') FROM pack.products;
-INSERT INTO ${T.prices} SELECT customer_id, sku, CAST(unit_price AS REAL), valid_from, valid_to FROM pack.customer_prices;
-INSERT INTO ${T.inventory} SELECT sku, CAST(on_hand AS INTEGER), CAST(allocated AS INTEGER), CAST(available AS INTEGER) FROM pack.inventory;
-INSERT INTO ${T.incoming} SELECT supplier_po, sku, CAST(qty AS INTEGER), expected_date FROM pack.incoming_supply;
-INSERT INTO ${T.orders} SELECT so_number, customer_id, ship_to_id, NULLIF(customer_po, ''), order_date, NULLIF(requested_date, ''), status FROM pack.sales_orders;
-INSERT INTO ${T.orderLines} SELECT so_number, CAST(line_no AS INTEGER), sku, CAST(qty_ordered AS INTEGER), CAST(qty_shipped AS INTEGER), CAST(unit_price AS REAL) FROM pack.sales_order_lines;
-`;
-
-type InboxEmail = { email_id: string; received_at: string; from_name: string; from_email: string; to: string; subject: string; body: string; attachments: string[] };
-
-function readInbox(): InboxEmail[] {
-  return fs.readFileSync(path.resolve(DATA_PACK_INBOX), "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as InboxEmail);
-}
-
-/** The pack's JSON lines carry no Message-ID; its .eml copies do, so a later upload of the same file is recognised. */
-function messageIdOf(id: string): string | null {
-  const file = path.resolve(DATA_PACK_EMAILS, `${id}.eml`);
-  const parsed = fs.existsSync(file) ? parseEml(fs.readFileSync(file, "utf8")) : null;
-  return parsed?.ok ? parsed.email.messageId : null;
-}
-
-function loadInbox(db: Database.Database): void {
-  const insert = db.prepare(`INSERT INTO ${T.inbox} (email_id, received_at, from_name, from_email, to_address, subject, body, attachments, message_id, fingerprint)
-    VALUES (@email_id, @received_at, @from_name, @from_email, @to, @subject, @body, @attachments, @message_id, @fingerprint)`);
-  for (const e of readInbox()) {
-    insert.run({ ...e, attachments: JSON.stringify(e.attachments), message_id: messageIdOf(e.email_id),
-      fingerprint: fingerprint({ fromEmail: e.from_email, receivedAt: e.received_at, subject: e.subject, body: e.body }) });
-  }
-}
 
 function removeDatabase(file: string): void {
   for (const f of [file, `${file}-wal`, `${file}-shm`]) fs.rmSync(f, { force: true });
 }
 
-/** Rebuilds the working ERP from the pack at `target`. Returns the absolute path of the database. */
-export function seedErp(target = ERP_DB): string {
+/** Rebuilds the working database from the export at `source` into `target`. Returns the absolute path of the database. */
+export function seedErp(target = ERP_DB, source = DATA_PACK_SALES): string {
+  const { lines, issues, rowsRead } = cleanSales(fs.readFileSync(path.resolve(source), "utf8"));
   const file = path.resolve(target);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   removeDatabase(file);
@@ -90,9 +39,23 @@ export function seedErp(target = ERP_DB): string {
     db.pragma("journal_mode = WAL");
     db.pragma("foreign_keys = ON");
     db.exec(SCHEMA);
-    db.prepare("ATTACH DATABASE ? AS pack").run(path.resolve(DATA_PACK_DB));
-    db.transaction(() => { db.exec(COPY); loadInbox(db); })();
-    db.exec("DETACH DATABASE pack");
+    const outlet = db.prepare(`INSERT INTO ${T.outlets} VALUES (?, ?, ?, ?, ?) ON CONFLICT (outlet_id) DO UPDATE SET outlet_name = excluded.outlet_name, outlet_type = excluded.outlet_type, branch = excluded.branch, region = excluded.region`);
+    const product = db.prepare(`INSERT INTO ${T.products} VALUES (?, ?, ?) ON CONFLICT (sku) DO UPDATE SET brand = excluded.brand, price_per_carton_idr = excluded.price_per_carton_idr`);
+    const line = db.prepare(`INSERT INTO ${T.lines} VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    const productOnce = db.prepare(`INSERT OR IGNORE INTO ${T.products} VALUES (?, ?, ?)`);
+    const issue = db.prepare(`INSERT INTO ${T.issues} (source_row, kind, action, detail, region) VALUES (?, ?, ?, ?, ?)`);
+    db.transaction(() => {
+      // Lines are in date order, so an outlet's and a product's latest line names them.
+      for (const l of [...lines].sort((a, b) => a.date.localeCompare(b.date) || a.row - b.row)) {
+        outlet.run(l.outletId, l.outletName, l.outletType, l.branch, l.region);
+        (l.isReturn ? productOnce : product).run(l.sku, l.brand, l.price);
+      }
+      for (const l of lines) {
+        line.run(l.row, l.date, l.invoiceNo, l.region, l.branch, l.outletId, l.salesman, l.brand, l.sku, l.qty, l.price, l.gross, l.discount, l.net, l.isReturn ? 1 : 0);
+      }
+      for (const i of issues) issue.run(i.row, i.kind, i.action, i.detail, i.region);
+      db.prepare(`INSERT INTO ${T.imports} VALUES (?, ?, ?, ?)`).run(path.basename(source), rowsRead, lines.length, new Date().toISOString());
+    })();
   } finally {
     db.close();
   }

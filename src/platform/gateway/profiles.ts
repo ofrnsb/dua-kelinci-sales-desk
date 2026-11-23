@@ -1,5 +1,7 @@
 // Several Claude logins can serve the app. When one hits its usage limit the turn moves to the next, and the
 // exhausted one rests until the reset time its own message names, so people never see a raw limit error.
+import { execFileSync } from "node:child_process";
+import path from "node:path";
 import { env } from "../../config/env.ts";
 import { isLimit, resetAt } from "../../lib/limits.ts";
 
@@ -29,4 +31,20 @@ export function rest(profile: string | undefined, until: number): void {
 export function nextFree(now = Date.now()): number | null {
   const times = profiles().map((p) => resting.get(p) ?? 0).filter((t) => t > now);
   return times.length ? Math.min(...times) : null;
+}
+
+const tokens = new Map<string, string | null>();
+
+/** A login kept as an OAuth token rather than a credentials file (the `clauded` launcher stores one per profile in the
+ *  macOS Keychain as "clauded-token-<profile>"). Read once per profile; never logged. */
+export function tokenFor(profile: string | undefined): string | null {
+  if (!profile || process.platform !== "darwin") return null;
+  if (!tokens.has(profile)) {
+    let token: string | null = null;
+    try {
+      token = execFileSync("security", ["find-generic-password", "-s", `clauded-token-${path.basename(profile)}`, "-a", env.osUser ?? "", "-w"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000 }).trim() || null;
+    } catch { token = null; }
+    tokens.set(profile, token);
+  }
+  return tokens.get(profile) ?? null;
 }

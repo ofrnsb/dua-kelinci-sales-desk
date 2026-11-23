@@ -39,9 +39,8 @@ import type { Pin, Project, AccessTrail as Trail } from "@/platform/contract";
 import { Canvas, CanvasChip, onCanvas, titleOf, viewLabel, type CanvasEntry } from "./sp/Canvas";
 import { api, redirectIfSetupNeeded, store } from "./sp/client";
 import { UnitSwitcher, UserMenu } from "./sp/Workspace";
-import { InboxHome } from "./inbox/InboxHome";
-import { InboxPanel } from "./inbox/InboxPanel";
-import { openEmail } from "./inbox/store";
+import { SalesHome } from "./sales/SalesHome";
+import { SalesPanel } from "./sales/SalesPanel";
 import { Badge, Button, Callout, Grow, Label, Row, Stack, Text, Title } from "@/components/ui";
 import { Skeleton } from "@/components/ui/skeleton";
 import { State } from "@/components/ui/state";
@@ -1520,7 +1519,7 @@ export function App() {
                   </motion.div>
                 ) : (
                   <motion.div key={`start:${unitId ?? ""}`} className="sp-start-frame" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: D.d3, ease: EASE } }} exit={{ opacity: 0, y: -6, transition: { duration: D.d1, ease: EASE } }}>
-                    <InboxHome onAsk={reusePrompt} />
+                    <SalesHome unitId={unitId} onAsk={(t) => void send(t)} />
                   </motion.div>
                 ))}
               </AnimatePresence>
@@ -1653,7 +1652,7 @@ export function App() {
               onClose={closePanel}
               onRefresh={loadPanel}
               onAsk={askFromPanel}
-              home={<InboxPanel onOpen={(id) => { openEmail(id); newChat(); }} />}
+              home={<SalesPanel onAsk={askFromPanel} />}
             />
             </Dock>
           )}

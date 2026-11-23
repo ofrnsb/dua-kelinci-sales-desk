@@ -1,4 +1,4 @@
-// Restores Harbor Point: rebuilds the working ERP from the data pack, then the platform (org, people, connection,
+// Restores the Sales Desk: rebuilds the sales database from the export, then the platform (org, people, connection,
 // catalog by real introspection, agents, routes) and clears proposals. Chats, projects and pins are people's work and
 // are kept unless --chats.
 import fs from "node:fs";
@@ -18,5 +18,5 @@ for (const p of projects) if (get("unit", p.unitId) && get("user", p.ownerId)) p
 // A pin outlives the reset when its team, owner and project (if any) do.
 for (const p of pins) if (get("unit", p.unitId) && get("user", p.ownerId) && (!p.projectId || get("project", p.projectId))) put("pin", p);
 await closeAll();
-console.log(`Reset: ERP rebuilt from the data pack, platform seeded${clearChats ? ", chats cleared" : ""}.`);
+console.log(`Reset: sales database rebuilt from the export, platform seeded${clearChats ? ", chats cleared" : ""}.`);
 process.exit(0);
